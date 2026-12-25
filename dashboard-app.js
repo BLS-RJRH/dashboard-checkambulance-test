@@ -1,3 +1,4 @@
+import {loginUrl} from './auth-navigation.js';
 import {HEADERS,MONTHS} from './config.js';
 import {$,fmt,pad} from './utils.js';
 import {model} from './session.js';
@@ -20,9 +21,9 @@ async function search(background=false){
 }
 $('filters').onsubmit=e=>{e.preventDefault();void search()};
 $('reset').onclick=()=>{model.requestId++;setBusy(false);defaults();clear();notice('ล้างตัวกรองและผลการค้นหาแล้ว')};
-$('settings').onclick=async()=>{if(!signedIn){location.href='./identity.html';return}model.requestId++;clear();await revokeSession();location.reload()};
+$('settings').onclick=async()=>{if(!signedIn){location.href=loginUrl('index.html');return}model.requestId++;clear();await revokeSession();location.reload()};
 $('export').onclick=async()=>{if(model.busy||model.roleCode!=='super_admin'||!model.state?.can_export)return;setBusy(true);try{const f=model.state.filter,out=await gateway('export',f);validate(out);if(out.role_code!=='super_admin'||!out.can_export)throw Error('ไม่มีสิทธิ์ส่งออก');const bytes=buildXlsx(out.rows,f),url=URL.createObjectURL(new Blob([bytes],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));const a=document.createElement('a');a.href=url;a.download='Ambulance_'+f.year+'-'+pad(f.month)+'_'+f.car+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);notice('สร้าง Excel สำเร็จ','success')}catch(e){notice(e.message,'error')}finally{setBusy(false)}};
 $('fleetRefresh').onclick=()=>void search(true);bindDashboard();bindFleet();fillFilters();menus();clear();
-(async()=>{if(readSession()){try{const result=await me();if(result.profile.must_change_password){location.href='./identity.html';return}signedIn=true;model.roleCode=result.profile.role_code;model.role=model.roleCode==='staff'?'viewer':'admin';model.grants=result.permissions;model.key='pilot'}catch(e){notice(e.message,'error');return}}menus();void search()})();
+(async()=>{if(readSession()){try{const result=await me();if(result.profile.must_change_password){location.href=loginUrl('index.html');return}signedIn=true;model.roleCode=result.profile.role_code;model.role=model.roleCode==='staff'?'viewer':'admin';model.grants=result.permissions;model.key='pilot'}catch(e){notice(e.message,'error');if(!readSession()){menus();void search()}return}}menus();void search()})();
 setInterval(()=>{if(signedIn&&!readSession()){model.requestId++;signedIn=false;model.role='';model.roleCode='';model.grants=[];model.key='';setBusy(false);clear();menus();notice('Session หมดอายุ กรุณาเข้าสู่ระบบใหม่');return}if(signedIn&&$('fleetAuto').checked&&!document.hidden&&!$('detailDialog').open&&model.state&&!model.busy&&JSON.stringify(filters())===JSON.stringify(model.state.filter))void search(true)},60000);
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});

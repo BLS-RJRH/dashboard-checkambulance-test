@@ -1,3 +1,4 @@
+import {requireLogin,roleName} from './auth-navigation.js';
 import {gateway,me} from './session-v15.js';
 
 import {readSession,clearSession,revokeSession} from './session-v15.js';
@@ -51,5 +52,5 @@ $('closeFiles').onclick=()=>{if(!busy&&(!pending.length||confirm('ยังม�
 for(const d of [$('editor'),$('files')])d.addEventListener('cancel',e=>{if(busy||d.id==='files'&&pending.length)e.preventDefault()});
 $('refresh').onclick=()=>run(load);$('export').onclick=()=>run(async()=>download(await api('pm_export',{car:selected()})));
 $('logout').onclick=()=>{const t=token;void revokeSession(t);clearSession();gate('ออกจากระบบแล้ว')};
-async function start(){const s=readSession();if(!s){gate('กรุณาเข้าสู่ระบบผ่าน Dashboard ก่อน');return}token=s.token;try{const status=await api('pm_status');if(status.role!=='admin'||status.version!=='1.6')throw Error('ไม่มีสิทธิ์หรือ API ยังไม่พร้อม');await load();$('export').hidden=status.can_export!==true;$('content').hidden=false;$('logout').hidden=false;$('role').textContent='Admin · PM V1.6'}catch(e){if(e.code==='UNAUTHORIZED')clearSession();gate(e.message)}}
+async function start(){const s=readSession();if(!s){requireLogin('pm.html');return}token=s.token;try{const auth=await me();if(auth.profile.must_change_password){requireLogin('pm.html');return}if(!auth.permissions.includes('pm.read'))throw Object.assign(Error('คุณไม่มีสิทธิ์เข้าหน้าบำรุงรักษา'),{code:'FORBIDDEN'});const status=await api('pm_status');if(status.role!=='admin'||status.version!=='1.6')throw Error('ไม่มีสิทธิ์หรือ API ยังไม่พร้อม');await load();$('export').hidden=status.can_export!==true;$('content').hidden=false;$('logout').hidden=false;$('role').textContent=roleName(auth.profile.role_code)+' · PM V1.6'}catch(e){if(e.code==='UNAUTHORIZED')clearSession();gate(e.message)}}
 window.addEventListener('pageshow',e=>{if(e.persisted)location.reload()});setInterval(()=>{if(token&&readSession()?.token!==token)gate('Session หมดอายุ กรุณากลับ Dashboard')},10000);start();
